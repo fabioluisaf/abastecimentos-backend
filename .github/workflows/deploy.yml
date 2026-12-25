@@ -1,0 +1,106 @@
+# Deploy: publica em produção a imagem gerada pelo Build na tag escolhida.
+# Execução manual: Actions > Deploy > Run workflow > Use workflow from > Tags > escolher a tag.
+#
+# Atualiza o repositório fab-io-deploy (o Argo CD faz o deploy)
+# e cria a GitHub Release da tag, se ainda não existir.
+# Rodar em uma tag antiga faz rollback de produção para aquela versão.
+# Requer o secret DEPLOY_TOKEN (token com permissão de escrita no repositório de deploy).
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: read
+
+env:
+  IMAGEM: ghcr.io/${{ github.repository_owner }}/abastecimentos-api
+  REPO_DEPLOY: ${{ github.repository_owner }}/fab-io-deploy
+  VERSAO: ${{ github.ref_name }}
+
+jobs:
+  deploy:
+    name: Deploy ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - name: Validar tag
+        run: |
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            echo "::error::Rode o Deploy a partir de uma tag (Use workflow from > Tags), não da branch $GITHUB_REF_NAME."
+            exit 1
+          fi
+          if ! printf '%s' "$VERSAO" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::A tag $VERSAO não está no formato X.Y.Z (ex.: 1.4.10)."
+            exit 1
+          fi
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Conferir imagem do Build
+        run: |
+          if ! docker buildx imagetools inspect "$IMAGEM:$VERSAO" > /dev/null; then
+            echo "::error::Imagem $IMAGEM:$VERSAO não encontrada. Rode o Build na tag $VERSAO antes."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.REPO_DEPLOY }}
+          token: ${{ secrets.DEPLOY_TOKEN }}
+          path: deploy
+
+      - name: Atualizar repositório de deploy
+        working-directory: deploy/overlays/prod
+        run: |
+          yq -i '(.images[] | select(.name == strenv(IMAGEM))).newTag = strenv(VERSAO)' kustomization.yaml
+          printf 'VERSAO_APP=%s\n' "$VERSAO" > versao-abastecimentos-api.env
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Produção já está com $IMAGEM:$VERSAO."
+            exit 0
+          fi
+          git commit -m "deploy(abastecimentos-api): $VERSAO" -m "Origem: $GITHUB_REPOSITORY@$GITHUB_SHA"
+
+          for tentativa in 1 2 3 4 5; do
+            git push && exit 0
+            echo "Push rejeitado (tentativa $tentativa), sincronizando..."
+            git pull --rebase
+          done
+          exit 1
+
+      - name: Criar GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$VERSAO" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "A GitHub Release $VERSAO já existe (redeploy/rollback)."
+          else
+            gh release create "$VERSAO" \
+              --repo "$GITHUB_REPOSITORY" \
+              --verify-tag \
+              --title "$VERSAO" \
+              --generate-notes
+          fi
+
+      - name: Resumo
+        run: |
+          {
+            echo "### Deploy $VERSAO"
+            echo "- Imagem: \`$IMAGEM:$VERSAO\`"
+            echo "- O Argo CD aplica a mudança em até 3 minutos (ou clique em *Refresh* na aplicação fab-io-prod)."
+          } >> "$GITHUB_STEP_SUMMARY"

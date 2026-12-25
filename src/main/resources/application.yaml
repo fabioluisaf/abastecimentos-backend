@@ -1,0 +1,44 @@
+# Configuração comum a todos os ambientes.
+# Os valores sensíveis vêm sempre de variáveis de ambiente.
+# Sem perfil ativo, valem os padrões seguros (sem Swagger e sem log de SQL).
+
+server:
+  port: ${PORTA_APP:8080}
+  shutdown: graceful
+  # Respeita os cabeçalhos X-Forwarded-* do nginx (o frontend expõe a API em /api/abastecimentos)
+  request:
+    header:
+      forwarded:
+        strategy: framework
+        use-prefix: true
+
+spring:
+  application:
+    name: abastecimentos
+  output:
+    ansi:
+      enabled: always
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+    path: /swagger
+
+api:
+  versao: ${VERSAO_APP:}
+  fuso-horario: ${FUSO_HORARIO:America/Sao_Paulo}
+  identidade:
+    # Quem diz quem é o usuário: "tailscale" (cabeçalhos do tailscale serve) ou "fixo" (só para desenvolvimento)
+    provedor: ${PROVEDOR_IDENTIDADE:tailscale}
+    # Logins aceitos, separados por vírgula. Vazio aceita qualquer usuário que o provedor identificar.
+    permitidos: ${USUARIOS_PERMITIDOS:}

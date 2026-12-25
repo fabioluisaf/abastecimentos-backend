@@ -1,0 +1,26 @@
+# Ambiente de desenvolvimento: Swagger habilitado e SQL no log.
+
+spring:
+  jpa:
+    properties:
+      hibernate:
+        "[format_sql]": true
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+logging:
+  level:
+    org:
+      hibernate:
+        SQL: DEBUG
+
+api:
+  identidade:
+    provedor: ${PROVEDOR_IDENTIDADE:fixo}
+    fixo:
+      sujeito: ${USUARIO_DEV:dev@local}
+      nome: ${USUARIO_DEV_NOME:Usuário de desenvolvimento}

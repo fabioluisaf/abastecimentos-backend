@@ -1,0 +1,50 @@
+# Ambiente local, para desenvolvimento na sua máquina:
+#   docker compose up --build
+#   docker compose up db            -> só o banco, para rodar a API pela IDE
+#
+# Produção roda no Kubernetes via Argo CD (repositório fab-io-deploy).
+
+name: abastecimentos-local
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${DB_NOME:-abastecimentos}
+      POSTGRES_USER: ${DB_USERNAME:?defina DB_USERNAME no .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+    volumes:
+      - db-data:/var/lib/postgresql
+    ports:
+      - "${DB_PORTA_HOST:-5435}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  abastecimentos-api:
+    build:
+      context: .
+      secrets:
+        - maven_settings
+    image: abastecimentos-api:${VERSAO_APP:-latest}
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://db:5432/${DB_NOME:-abastecimentos}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      VERSAO_APP: ${VERSAO_APP:-0.0.0-des}
+      PORTA_APP: 8080
+    ports:
+      - "${API_PORTA_HOST:-8083}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
+
+secrets:
+  maven_settings:
+    file: ~/.m2/settings.xml
