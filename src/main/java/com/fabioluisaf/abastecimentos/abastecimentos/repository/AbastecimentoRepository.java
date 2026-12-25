@@ -10,7 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface AbastecimentoRepository extends JpaRepository<Abastecimento, UUID> {
 
-  List<Abastecimento> findAllByCarroIdOrderByDataDescKmTotalDesc(UUID carroId);
+  List<Abastecimento> findAllByCarroId(UUID carroId);
 
   Optional<Abastecimento> findByIdAndCarroId(UUID id, UUID carroId);
 

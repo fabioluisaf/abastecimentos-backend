@@ -129,6 +129,44 @@ class AbastecimentosIntegracaoTest {
   }
 
   @Test
+  void devolveOsCalculosDeCadaAbastecimento() throws Exception {
+    final var carro =
+        criar(
+            "/carros",
+            """
+            {"nome":"Celta","capacidadeTanque":54,"alcoolInicial":0.4615}
+            """);
+    final var abastecimentos = "/carros/" + carro + "/abastecimentos";
+
+    enviar(post(abastecimentos), abastecimento("2024-04-16", 194551, "5.49", "30.972", "0", "0"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.dados.kmDesdeUltimo").isEmpty())
+        .andExpect(jsonPath("$.dados.consumoKmPorLitro").isEmpty())
+        .andExpect(jsonPath("$.dados.totalPago").value(170.04))
+        .andExpect(jsonPath("$.dados.alcoolNoTanque").value(19.145))
+        .andExpect(jsonPath("$.dados.fracaoAlcool").value(0.3545));
+
+    enviar(
+            post(abastecimentos),
+            abastecimento("2024-05-03", 194959, "5.49", "24.331", "3.47", "12.2"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.dados.litros").value(36.531))
+        .andExpect(jsonPath("$.dados.totalPago").value(175.91))
+        .andExpect(jsonPath("$.dados.custoPorLitro").value(4.815))
+        .andExpect(jsonPath("$.dados.kmDesdeUltimo").value(408))
+        .andExpect(jsonPath("$.dados.intervaloDias").value(17))
+        .andExpect(jsonPath("$.dados.consumoKmPorLitro").value(11.169))
+        .andExpect(jsonPath("$.dados.consumoLitrosPorKm").value(0.0895))
+        .andExpect(jsonPath("$.dados.custoPorKm").value(0.431))
+        .andExpect(jsonPath("$.dados.alcoolNoTanque").value(25.084))
+        .andExpect(jsonPath("$.dados.fracaoAlcool").value(0.4645));
+
+    enviar(get(abastecimentos))
+        .andExpect(jsonPath("$.dados[0].fracaoAlcool").value(0.4645))
+        .andExpect(jsonPath("$.dados[1].fracaoAlcool").value(0.3545));
+  }
+
+  @Test
   void editaEExcluiAbastecimentoSoPeloCarroDele() throws Exception {
     final var abastecimentos = "/carros/" + criarCarro() + "/abastecimentos";
     final var doOutroCarro = "/carros/" + criarCarro() + "/abastecimentos";

@@ -4,10 +4,16 @@ import com.fabioluisaf.abastecimentos.abastecimentos.dto.SalvarAbastecimentoBody
 import com.fabioluisaf.abastecimentos.abastecimentos.exception.AbastecimentoInvalidoException;
 import com.fabioluisaf.abastecimentos.abastecimentos.exception.AbastecimentoNaoEncontradoException;
 import com.fabioluisaf.abastecimentos.abastecimentos.model.Abastecimento;
+import com.fabioluisaf.abastecimentos.abastecimentos.model.AbastecimentoCalculado;
+import com.fabioluisaf.abastecimentos.abastecimentos.model.HistoricoAbastecimentos;
 import com.fabioluisaf.abastecimentos.abastecimentos.repository.AbastecimentoRepository;
+import com.fabioluisaf.abastecimentos.carros.model.Carro;
 import com.fabioluisaf.abastecimentos.carros.service.CarroService;
+import com.fabioluisaf.abastecimentos.misturas.model.Misturas;
+import com.fabioluisaf.abastecimentos.misturas.repository.MisturaGasolinaRepository;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,32 +24,35 @@ import org.springframework.transaction.annotation.Transactional;
 public class AbastecimentoService {
 
   private final AbastecimentoRepository repository;
+  private final MisturaGasolinaRepository misturaRepository;
   private final CarroService carroService;
 
-  public List<Abastecimento> listar(UUID carroId) {
-    carroService.buscar(carroId);
+  public List<AbastecimentoCalculado> listar(UUID carroId) {
+    final var carro = carroService.buscar(carroId);
 
-    return repository.findAllByCarroIdOrderByDataDescKmTotalDesc(carroId);
+    return calcular(carro, repository.findAllByCarroId(carroId)).reversed();
   }
 
   @Transactional
-  public Abastecimento criar(UUID carroId, SalvarAbastecimentoBody request) {
-    final var abastecimento = new Abastecimento(carroService.buscar(carroId), request.dados());
+  public AbastecimentoCalculado criar(UUID carroId, SalvarAbastecimentoBody request) {
+    final var carro = carroService.buscar(carroId);
+    final var abastecimento = new Abastecimento(carro, request.dados());
+    final var outros = repository.findAllByCarroId(carroId);
 
-    exigirOrdem(abastecimento, outrosDoCarro(carroId, abastecimento));
-
-    return repository.save(abastecimento);
+    return salvar(carro, abastecimento, outros);
   }
 
   @Transactional
-  public Abastecimento atualizar(UUID carroId, UUID id, SalvarAbastecimentoBody request) {
+  public AbastecimentoCalculado atualizar(UUID carroId, UUID id, SalvarAbastecimentoBody request) {
     final var abastecimento = exigir(carroId, id);
-    final var outros = outrosDoCarro(carroId, abastecimento);
+    final var outros =
+        repository.findAllByCarroId(carroId).stream()
+            .filter(outro -> outro != abastecimento)
+            .toList();
 
     abastecimento.alterar(request.dados());
-    exigirOrdem(abastecimento, outros);
 
-    return repository.save(abastecimento);
+    return salvar(abastecimento.getCarro(), abastecimento, outros);
   }
 
   @Transactional
@@ -57,15 +66,25 @@ public class AbastecimentoService {
         .orElseThrow(AbastecimentoNaoEncontradoException::new);
   }
 
-  private void exigirOrdem(Abastecimento abastecimento, List<Abastecimento> outros) {
+  private AbastecimentoCalculado salvar(
+      Carro carro, Abastecimento abastecimento, List<Abastecimento> outros) {
+
     if (outros.stream().anyMatch(abastecimento::foraDeOrdemCom)) {
       throw AbastecimentoInvalidoException.kmForaDeOrdem();
     }
+
+    final var salvo = repository.save(abastecimento);
+    final var todos = Stream.concat(outros.stream(), Stream.of(salvo)).toList();
+
+    return calcular(carro, todos).stream()
+        .filter(calculado -> calculado.abastecimento() == salvo)
+        .findFirst()
+        .orElseThrow();
   }
 
-  private List<Abastecimento> outrosDoCarro(UUID carroId, Abastecimento abastecimento) {
-    return repository.findAllByCarroIdOrderByDataDescKmTotalDesc(carroId).stream()
-        .filter(outro -> outro != abastecimento)
-        .toList();
+  private List<AbastecimentoCalculado> calcular(Carro carro, List<Abastecimento> abastecimentos) {
+    final var misturas = new Misturas(misturaRepository.findAll());
+
+    return new HistoricoAbastecimentos(carro, misturas).calcular(abastecimentos);
   }
 }

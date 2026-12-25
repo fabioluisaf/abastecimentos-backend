@@ -36,10 +36,10 @@ public class AbastecimentoController {
   @PostMapping
   public ResponseEntity<ApiResponse<AbastecimentoResponse>> criar(
       @PathVariable UUID carroId, @Valid @RequestBody SalvarAbastecimentoBody request) {
-    final var abastecimento = service.criar(carroId, request);
+    final var calculado = service.criar(carroId, request);
 
     return presenter.apresentarCriado(
-        abastecimento.getId(), AbastecimentoResponse.from(abastecimento));
+        calculado.abastecimento().getId(), AbastecimentoResponse.from(calculado));
   }
 
   @PutMapping("/{id}")

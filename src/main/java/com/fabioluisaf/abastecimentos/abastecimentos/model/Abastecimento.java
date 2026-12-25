@@ -11,6 +11,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Comparator;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -19,6 +20,9 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor
 public class Abastecimento extends EntidadeBase {
+
+  public static final Comparator<Abastecimento> CRONOLOGICA =
+      Comparator.comparing(Abastecimento::getData).thenComparing(Abastecimento::getKmTotal);
 
   @ManyToOne(fetch = FetchType.LAZY, optional = false)
   @JoinColumn(name = "carro_id", nullable = false, updatable = false)
@@ -57,6 +61,14 @@ public class Abastecimento extends EntidadeBase {
     litrosGasolina = dados.gasolina().litros();
     precoAlcool = dados.alcool().preco();
     litrosAlcool = dados.alcool().litros();
+  }
+
+  public BigDecimal litros() {
+    return litrosGasolina.add(litrosAlcool);
+  }
+
+  public BigDecimal totalPago() {
+    return precoGasolina.multiply(litrosGasolina).add(precoAlcool.multiply(litrosAlcool));
   }
 
   public boolean foraDeOrdemCom(Abastecimento outro) {

@@ -1,6 +1,7 @@
 package com.fabioluisaf.abastecimentos.abastecimentos.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -12,11 +13,14 @@ import com.fabioluisaf.abastecimentos.abastecimentos.dto.SalvarAbastecimentoBody
 import com.fabioluisaf.abastecimentos.abastecimentos.exception.AbastecimentoInvalidoException;
 import com.fabioluisaf.abastecimentos.abastecimentos.exception.AbastecimentoNaoEncontradoException;
 import com.fabioluisaf.abastecimentos.abastecimentos.model.Abastecimento;
+import com.fabioluisaf.abastecimentos.abastecimentos.model.AbastecimentoCalculado;
 import com.fabioluisaf.abastecimentos.abastecimentos.repository.AbastecimentoRepository;
 import com.fabioluisaf.abastecimentos.carros.exception.CarroNaoEncontradoException;
 import com.fabioluisaf.abastecimentos.carros.model.Carro;
 import com.fabioluisaf.abastecimentos.carros.model.DadosCarro;
 import com.fabioluisaf.abastecimentos.carros.service.CarroService;
+import com.fabioluisaf.abastecimentos.misturas.model.MisturaGasolina;
+import com.fabioluisaf.abastecimentos.misturas.repository.MisturaGasolinaRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -33,14 +37,20 @@ class AbastecimentoServiceTest {
       new Carro(new DadosCarro("Celta", new BigDecimal("54"), new BigDecimal("0.4777")));
 
   private AbastecimentoRepository repository;
+  private MisturaGasolinaRepository misturaRepository;
   private CarroService carroService;
   private AbastecimentoService service;
 
   @BeforeEach
   void configurar() {
     repository = mock(AbastecimentoRepository.class);
+    misturaRepository = mock(MisturaGasolinaRepository.class);
     carroService = mock(CarroService.class);
-    service = new AbastecimentoService(repository, carroService);
+    service = new AbastecimentoService(repository, misturaRepository, carroService);
+
+    when(misturaRepository.findAll())
+        .thenReturn(
+            List.of(new MisturaGasolina(LocalDate.parse("2023-12-12"), new BigDecimal("0.275"))));
 
     when(carroService.buscar(CARRO_ID)).thenReturn(celta);
     when(repository.save(any())).thenAnswer(invocacao -> invocacao.getArgument(0));
@@ -52,9 +62,11 @@ class AbastecimentoServiceTest {
 
     final var criado = service.criar(CARRO_ID, corpo("2024-05-03", 194959));
 
-    assertEquals(celta, criado.getCarro());
-    assertEquals(194959, criado.getKmTotal());
-    verify(repository).save(criado);
+    assertEquals(celta, criado.abastecimento().getCarro());
+    assertEquals(194959, criado.abastecimento().getKmTotal());
+    assertEquals(408, criado.kmDesdeUltimo());
+    assertEquals(17, criado.intervaloDias());
+    verify(repository).save(criado.abastecimento());
   }
 
   @Test
@@ -86,8 +98,20 @@ class AbastecimentoServiceTest {
 
     final var atualizado = service.atualizar(CARRO_ID, id, corpo("2024-05-04", 194960));
 
-    assertEquals(LocalDate.parse("2024-05-04"), atualizado.getData());
-    assertEquals(194960, atualizado.getKmTotal());
+    assertEquals(LocalDate.parse("2024-05-04"), atualizado.abastecimento().getData());
+    assertEquals(409, atualizado.kmDesdeUltimo());
+    assertEquals(18, atualizado.intervaloDias());
+  }
+
+  @Test
+  void listaDoMaisNovoParaOMaisAntigoComOsCalculos() {
+    existem(corpo("2024-04-16", 194551), corpo("2024-05-03", 194959));
+
+    final var lista = service.listar(CARRO_ID);
+
+    assertEquals(List.of(194959, 194551), kms(lista));
+    assertEquals(408, lista.get(0).kmDesdeUltimo());
+    assertNull(lista.get(1).kmDesdeUltimo());
   }
 
   @Test
@@ -118,9 +142,13 @@ class AbastecimentoServiceTest {
     final var existentes =
         List.of(corpos).stream().map(corpo -> new Abastecimento(celta, corpo.dados())).toList();
 
-    when(repository.findAllByCarroIdOrderByDataDescKmTotalDesc(CARRO_ID)).thenReturn(existentes);
+    when(repository.findAllByCarroId(CARRO_ID)).thenReturn(existentes);
 
     return existentes;
+  }
+
+  private static List<Integer> kms(List<AbastecimentoCalculado> lista) {
+    return lista.stream().map(calculado -> calculado.abastecimento().getKmTotal()).toList();
   }
 
   private static void assertCodigo(String codigo, Runnable acao) {
