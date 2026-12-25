@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.0
+- Cada abastecimento traz a conta do álcool no tanque (`contaAlcool`): capacidade, fração anterior, litros que sobraram no tanque e o álcool deles, álcool abastecido, mistura da gasolina vigente na data e o álcool que veio na gasolina.
+
 ## 1.0.0
 - Carros (`/carros`: listar, buscar, criar, atualizar e excluir), com nome, capacidade do tanque e a fração de álcool que havia no tanque antes do primeiro abastecimento. Excluir o carro exclui os abastecimentos dele.
 - Abastecimentos de cada carro (`/carros/{carroId}/abastecimentos`: listar do mais novo para o mais antigo, criar, atualizar e excluir), com data, km total e preço por litro e litros de gasolina e de álcool.

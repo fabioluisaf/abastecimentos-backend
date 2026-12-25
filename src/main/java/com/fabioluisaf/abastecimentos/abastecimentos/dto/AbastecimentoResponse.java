@@ -23,7 +23,8 @@ public record AbastecimentoResponse(
     BigDecimal consumoLitrosPorKm,
     BigDecimal custoPorKm,
     BigDecimal alcoolNoTanque,
-    BigDecimal fracaoAlcool) {
+    BigDecimal fracaoAlcool,
+    ContaAlcoolResponse contaAlcool) {
 
   public static AbastecimentoResponse from(AbastecimentoCalculado calculado) {
     final var abastecimento = calculado.abastecimento();
@@ -45,7 +46,8 @@ public record AbastecimentoResponse(
         arredondar(calculado.consumoLitrosPorKm(), 4),
         arredondar(calculado.custoPorKm(), 3),
         arredondar(calculado.alcoolNoTanque(), 3),
-        arredondar(calculado.fracaoAlcool(), 4));
+        arredondar(calculado.fracaoAlcool(), 4),
+        ContaAlcoolResponse.from(calculado.alcool()));
   }
 
   private static BigDecimal arredondar(BigDecimal valor, int casas) {

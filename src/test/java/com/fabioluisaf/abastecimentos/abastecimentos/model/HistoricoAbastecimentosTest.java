@@ -70,6 +70,32 @@ class HistoricoAbastecimentosTest {
   }
 
   @Test
+  void aContaDoAlcoolMostraCadaParcela() {
+    final var conta = historico.calcular(List.of(soGasolina(), comAlcool())).getLast().alcool();
+
+    assertValor("54", conta.capacidade(), 0);
+    assertValor("0.3545", conta.fracaoAnterior(), 4);
+    assertValor("17.469", conta.sobraNoTanque(), 3);
+    assertValor("6.193", conta.daSobra(), 3);
+    assertValor("12.200", conta.abastecido(), 3);
+    assertValor("0.275", conta.misturaGasolina(), 3);
+    assertValor("6.691", conta.daGasolina(), 3);
+    assertEquals(
+        0,
+        conta.daSobra().add(conta.abastecido()).add(conta.daGasolina()).compareTo(conta.litros()));
+  }
+
+  @Test
+  void oPrimeiroAbastecimentoParteDoAlcoolInicialDoCarro() {
+    final var conta = historico.calcular(List.of(soGasolina())).getFirst().alcool();
+
+    assertValor("0.4615", conta.fracaoAnterior(), 4);
+    assertValor("23.028", conta.sobraNoTanque(), 3);
+    assertValor("10.627", conta.daSobra(), 3);
+    assertValor("8.517", conta.daGasolina(), 3);
+  }
+
+  @Test
   void aMisturaMudaNaDataDeVigencia() {
     final var terceiro =
         historico

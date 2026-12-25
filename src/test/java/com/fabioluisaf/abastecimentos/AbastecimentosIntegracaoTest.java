@@ -144,7 +144,14 @@ class AbastecimentosIntegracaoTest {
         .andExpect(jsonPath("$.dados.consumoKmPorLitro").isEmpty())
         .andExpect(jsonPath("$.dados.totalPago").value(170.04))
         .andExpect(jsonPath("$.dados.alcoolNoTanque").value(19.145))
-        .andExpect(jsonPath("$.dados.fracaoAlcool").value(0.3545));
+        .andExpect(jsonPath("$.dados.fracaoAlcool").value(0.3545))
+        .andExpect(jsonPath("$.dados.contaAlcool.capacidadeTanque").value(54))
+        .andExpect(jsonPath("$.dados.contaAlcool.fracaoAnterior").value(0.4615))
+        .andExpect(jsonPath("$.dados.contaAlcool.sobraNoTanque").value(23.028))
+        .andExpect(jsonPath("$.dados.contaAlcool.alcoolDaSobra").value(10.627))
+        .andExpect(jsonPath("$.dados.contaAlcool.alcoolAbastecido").value(0.0))
+        .andExpect(jsonPath("$.dados.contaAlcool.misturaGasolina").value(0.275))
+        .andExpect(jsonPath("$.dados.contaAlcool.alcoolDaGasolina").value(8.517));
 
     enviar(
             post(abastecimentos),
