@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (em desenvolvimento)
+## 1.0.0
 - Carros (`/carros`: listar, buscar, criar, atualizar e excluir), com nome, capacidade do tanque e a fração de álcool que havia no tanque antes do primeiro abastecimento. Excluir o carro exclui os abastecimentos dele.
 - Abastecimentos de cada carro (`/carros/{carroId}/abastecimentos`: listar do mais novo para o mais antigo, criar, atualizar e excluir), com data, km total e preço por litro e litros de gasolina e de álcool.
 - Cada abastecimento vem com os cálculos: litros, total pago, custo por litro, km desde o último, intervalo em dias, consumo (km/L e L/km), custo por km, litros de álcool no tanque e fração de álcool no tanque. O primeiro abastecimento do carro não tem os que dependem do anterior (vêm nulos).
